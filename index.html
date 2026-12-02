@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NC State Libraries Feedback Display</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- QR code generator -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+  <!-- Google Fonts - Space Grotesk (display) & Inter (text) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['"Space Grotesk"', 'sans-serif'],
+          },
+          colors: {
+            ncsu: {
+              red: '#CC0000',          /* Wolfpack Red */
+              reynolds: '#990000',     /* Reynolds Red */
+              hunt: '#FAC800',         /* Hunt Yellow */
+              carmichael: '#008473',   /* Carmichael Aqua */
+            },
+            ink: {
+              900: '#0B0C0E',  /* page */
+              800: '#111316',  /* screen */
+              700: '#181A1F',  /* cards */
+              600: '#22252B',  /* raised */
+              500: '#2E3239',  /* lines */
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* All Tailwind sizes are in rem, so tying the root font size to the 16:9 container
+       width keeps the layout identical on any landscape screen (16px at 1920px wide). */
+    html {
+      font-size: calc(min(100vw, 100vh * (16 / 9)) / 120);
+    }
+
+    body {
+      background-color: #0B0C0E;
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* Strict 16:9 Ratio Container for Landscape Digital Display Screens */
+    .screen-container {
+      width: 100vw;
+      height: 100vh;
+      max-width: calc(100vh * (16 / 9));
+      max-height: calc(100vw * (9 / 16));
+      aspect-ratio: 16 / 9;
+      margin: 0 auto;
+      position: relative;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse 60% 70% at 0% 100%, rgba(204, 0, 0, 0.22), transparent 70%),
+        radial-gradient(ellipse 40% 50% at 100% 0%, rgba(204, 0, 0, 0.10), transparent 70%),
+        #111316;
+    }
+
+    /* Quote cross-fade */
+    .quote-fade { transition: opacity 0.7s ease, transform 0.7s ease; }
+    .quote-hidden { opacity: 0; transform: translateY(0.75rem); }
+
+    /* Rotation progress bar */
+    @keyframes progress { from { width: 0%; } to { width: 100%; } }
+    .progress-run { animation: progress linear forwards; }
+
+    .clamp-6 {
+      display: -webkit-box;
+      -webkit-line-clamp: 6;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    #qrCode svg { width: 100%; height: 100%; display: block; }
+  </style>
+</head>
+<body class="flex items-center justify-center min-h-screen text-white antialiased">
+
+  <div class="screen-container flex flex-col">
+
+    <!-- TOP BAR -->
+    <header class="flex-none flex items-center justify-between px-14 pt-9">
+      <div class="flex items-center space-x-4">
+        <span class="w-2 h-10 bg-ncsu-red rounded-full"></span>
+        <div>
+          <div class="font-display font-bold text-2xl tracking-[0.2em] uppercase leading-none">NC State</div>
+          <div class="text-sm font-semibold tracking-[0.3em] uppercase text-white/50 mt-1.5">University Libraries</div>
+        </div>
+        <span id="sampleBadge" class="hidden ml-4 text-xs font-black tracking-widest uppercase bg-ncsu-hunt text-black px-2.5 py-1 rounded">Sample Data</span>
+      </div>
+      <div class="text-right">
+        <div id="liveClock" class="font-display font-bold text-4xl leading-none tabular-nums">--:--</div>
+        <div id="liveDate" class="text-sm font-semibold tracking-[0.2em] uppercase text-white/50 mt-2">--</div>
+      </div>
+    </header>
+
+    <main class="flex-1 min-h-0 grid grid-cols-12 gap-12 px-14 pt-10 pb-12">
+
+      <!-- LEFT: INVITATION + QR -->
+      <section class="col-span-5 flex flex-col justify-between min-h-0">
+        <div>
+          <div class="text-ncsu-red font-bold uppercase tracking-[0.3em] text-lg mb-5">
+            <i class="fa-solid fa-comment-dots mr-2"></i>We're listening
+          </div>
+          <h1 id="promptText" class="font-display font-bold text-[5.25rem] leading-[0.95] tracking-tight">How was your visit?</h1>
+          <p id="promptSub" class="text-2xl text-white/60 font-medium mt-6 leading-snug max-w-[30rem]">
+            Scan to share your feedback. It takes less than a minute.
+          </p>
+        </div>
+
+        <div class="flex items-end space-x-8">
+          <!-- QR tile -->
+          <div class="bg-white rounded-3xl p-5 shadow-2xl shadow-black/50 flex-none relative">
+            <div id="qrCode" class="w-[19rem] h-[19rem] flex items-center justify-center text-slate-400 text-center text-lg font-semibold"></div>
+            <div class="absolute -top-3 -right-3 w-10 h-10 rounded-full bg-ncsu-red flex items-center justify-center shadow-lg">
+              <i class="fa-solid fa-qrcode text-white text-lg"></i>
+            </div>
+          </div>
+          <div class="pb-2 min-w-0">
+            <div class="text-sm font-bold uppercase tracking-[0.25em] text-white/40">Or visit</div>
+            <div id="formShortUrl" class="font-display font-semibold text-2xl text-white mt-2 break-all">--</div>
+            <div class="flex items-center text-white/50 text-base font-medium mt-4">
+              <i class="fa-solid fa-mobile-screen-button mr-2.5 text-ncsu-red"></i>Point your phone's camera at the code
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT: RECENT FEEDBACK + STATS -->
+      <section class="col-span-7 flex flex-col gap-6 min-h-0">
+
+        <!-- Rotating quote card -->
+        <div class="flex-1 min-h-0 bg-ink-700/90 border border-ink-500 rounded-[2rem] p-12 flex flex-col relative overflow-hidden">
+          <div class="absolute -bottom-36 right-8 font-display font-bold text-[20rem] leading-none text-ncsu-red/15 pointer-events-none select-none">&rdquo;</div>
+
+          <div class="flex items-center justify-between flex-none relative">
+            <div class="text-ncsu-red font-bold uppercase tracking-[0.3em] text-lg">What you're saying</div>
+            <div id="quoteCounter" class="text-white/40 font-display font-semibold text-xl tabular-nums"></div>
+          </div>
+
+          <div id="quoteArea" class="quote-fade flex-1 min-h-0 flex flex-col justify-center relative">
+            <blockquote id="quoteText" class="font-display font-medium text-[2.75rem] leading-[1.25] text-white clamp-6">Loading feedback…</blockquote>
+            <div id="quoteMeta" class="flex items-center mt-8 space-x-5"></div>
+          </div>
+
+          <!-- progress bar -->
+          <div class="flex-none h-1.5 bg-ink-500 rounded-full overflow-hidden relative">
+            <div id="progressBar" class="h-full bg-ncsu-red rounded-full" style="width:0%"></div>
+          </div>
+        </div>
+
+        <!-- Stats strip -->
+        <div class="flex-none grid grid-cols-3 gap-6">
+          <div class="bg-ink-700/90 border border-ink-500 rounded-3xl px-8 py-6">
+            <div class="text-sm font-bold uppercase tracking-[0.25em] text-white/40">Average rating</div>
+            <div class="flex items-baseline mt-2">
+              <span id="statAvg" class="font-display font-bold text-6xl tabular-nums">--</span>
+              <i class="fa-solid fa-star text-ncsu-hunt text-3xl ml-3"></i>
+            </div>
+          </div>
+          <div class="bg-ink-700/90 border border-ink-500 rounded-3xl px-8 py-6">
+            <div class="text-sm font-bold uppercase tracking-[0.25em] text-white/40">Responses</div>
+            <div class="flex items-baseline mt-2">
+              <span id="statCount" class="font-display font-bold text-6xl tabular-nums">--</span>
+              <span id="statRecent" class="text-lg font-semibold text-ncsu-carmichael ml-3"></span>
+            </div>
+          </div>
+          <div class="bg-ink-700/90 border border-ink-500 rounded-3xl px-8 py-5 flex flex-col justify-center">
+            <div id="statBars" class="space-y-1.5"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Status notice (connection problems / setup) -->
+    <div id="noticeBar" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 bg-ink-600 border border-ink-500 text-white/70 text-sm font-semibold px-4 py-1.5 rounded-full">
+      <i class="fa-solid fa-triangle-exclamation text-ncsu-hunt mr-2"></i><span id="noticeText"></span>
+    </div>
+  </div>
+
+  <script>
+    /* ------------------------------------------------------------------
+       SETTINGS — edit these to connect the board to your form
+       ------------------------------------------------------------------ */
+
+    // Link people open to leave feedback (e.g. your Google Form's share link).
+    // The QR code is made from this.
+    const FORM_URL = "";
+
+    // Short version of the link shown under "Or visit". Leave "" to show FORM_URL.
+    const FORM_SHORT_URL = "";
+
+    // The Google Sheet of form responses, published as CSV:
+    // In the Sheet: File → Share → Publish to web → pick the responses tab → CSV → Publish.
+    const RESPONSES_CSV_URL = "";
+
+    // Text on the left side
+    const PROMPT = "How was your visit?";
+    const PROMPT_SUB = "Scan to share your feedback. It takes less than a minute.";
+
+    // Which Sheet columns hold what. Each value is part of the column's header text
+    // (not case-sensitive), so "rate" matches "How would you rate your visit?".
+    const COLUMNS = {
+      timestamp: "timestamp",
+      rating:    "rate",
+      comment:   "comment",
+      name:      "name",
+      approved:  "show on board",
+    };
+
+    // Only show comments whose "Show on board" cell says yes / true / x / approved.
+    // Ratings from every response still count toward the stats.
+    const REQUIRE_APPROVAL = true;
+
+    const ROTATE_SECONDS = 12;     // how long each comment stays up
+    const MAX_COMMENTS = 25;       // rotate through the newest N approved comments
+    const RECENT_DAYS = 7;         // "+N this week" counter
+    const REFRESH_MS = 2 * 60e3;   // re-download responses every 2 minutes
+    const TIME_ZONE = "America/New_York";
+
+    /* ------------------------------------------------------------------ */
+
+    const $ = id => document.getElementById(id);
+    const params = new URLSearchParams(location.search);
+    const SAMPLE = params.has("sample");
+
+    const csvUrl = SAMPLE ? "sample-feedback.csv" : RESPONSES_CSV_URL;
+    const formUrl = FORM_URL || (SAMPLE ? "https://forms.gle/your-feedback-form" : "");
+    const shortUrl = FORM_SHORT_URL || formUrl.replace(/^https?:\/\//, "");
+
+    let comments = [];
+    let quoteIndex = 0;
+    let rotateTimer = null;
+
+    /* ---------- Clock ---------- */
+    function updateClock() {
+      const now = new Date();
+      $("liveClock").textContent = now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: TIME_ZONE });
+      $("liveDate").textContent = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: TIME_ZONE });
+    }
+
+    /* ---------- QR code + prompt ---------- */
+    function setupInvite() {
+      $("promptText").textContent = PROMPT;
+      $("promptSub").textContent = PROMPT_SUB;
+      $("sampleBadge").classList.toggle("hidden", !SAMPLE);
+
+      if (!formUrl) {
+        $("qrCode").innerHTML = `<div class="flex flex-col items-center"><i class="fa-solid fa-link text-5xl mb-4"></i><span>Add your form link<br>in index.html</span></div>`;
+        $("formShortUrl").textContent = "Link coming soon";
+        return;
+      }
+      try {
+        const qr = qrcode(0, "M");
+        qr.addData(formUrl);
+        qr.make();
+        $("qrCode").innerHTML = qr.createSvgTag({ cellSize: 8, margin: 0, scalable: true });
+      } catch (e) {
+        $("qrCode").textContent = "QR code unavailable";
+      }
+      $("formShortUrl").textContent = shortUrl;
+    }
+
+    /* ---------- CSV parsing (handles quotes, commas and line breaks in answers) ---------- */
+    function parseCSV(text) {
+      const rows = [];
+      let row = [], field = "", inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (inQuotes) {
+          if (c === '"' && text[i + 1] === '"') { field += '"'; i++; }
+          else if (c === '"') inQuotes = false;
+          else field += c;
+        } else if (c === '"') inQuotes = true;
+        else if (c === ",") { row.push(field); field = ""; }
+        else if (c === "\n" || c === "\r") {
+          if (c === "\r" && text[i + 1] === "\n") i++;
+          row.push(field); rows.push(row); row = []; field = "";
+        } else field += c;
+      }
+      if (field !== "" || row.length) { row.push(field); rows.push(row); }
+      return rows.filter(r => r.some(cell => cell.trim() !== ""));
+    }
+
+    // Google Forms timestamps look like "12/2/2026 10:31:22"
+    function parseTimestamp(str) {
+      const m = (str || "").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+      if (m) return new Date(+m[3], +m[1] - 1, +m[2], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+      const d = new Date(str);
+      return isNaN(d) ? null : d;
+    }
+
+    function toResponses(rows) {
+      if (rows.length < 2) return [];
+      const header = rows[0].map(h => h.trim().toLowerCase());
+      const col = key => COLUMNS[key] ? header.findIndex(h => h.includes(COLUMNS[key].toLowerCase())) : -1;
+      const idx = { timestamp: col("timestamp"), rating: col("rating"), comment: col("comment"), name: col("name"), approved: col("approved") };
+      const cell = (r, i) => (i >= 0 && r[i] != null ? r[i].trim() : "");
+
+      return rows.slice(1).map(r => {
+        const ratingMatch = cell(r, idx.rating).match(/\d+(\.\d+)?/);
+        return {
+          date: parseTimestamp(cell(r, idx.timestamp)),
+          rating: ratingMatch ? Math.min(5, Math.max(0, parseFloat(ratingMatch[0]))) : null,
+          comment: cell(r, idx.comment),
+          name: cell(r, idx.name),
+          approved: /^(y|yes|true|x|approved?|✓|✔)$/i.test(cell(r, idx.approved)),
+        };
+      });
+    }
+
+    /* ---------- Stats ---------- */
+    function renderStats(responses) {
+      const rated = responses.filter(r => r.rating != null);
+      $("statCount").textContent = responses.length ? responses.length.toLocaleString() : "0";
+      $("statAvg").textContent = rated.length
+        ? (rated.reduce((s, r) => s + r.rating, 0) / rated.length).toFixed(1)
+        : "--";
+
+      const cutoff = Date.now() - RECENT_DAYS * 864e5;
+      const recent = responses.filter(r => r.date && r.date.getTime() >= cutoff).length;
+      $("statRecent").textContent = recent ? `+${recent} this week` : "";
+
+      // 5 → 1 star distribution bars
+      const counts = [5, 4, 3, 2, 1].map(n => rated.filter(r => Math.round(r.rating) === n).length);
+      const max = Math.max(1, ...counts);
+      $("statBars").innerHTML = [5, 4, 3, 2, 1].map((n, i) => `
+        <div class="flex items-center space-x-3">
+          <span class="w-3 text-sm font-bold text-white/50 tabular-nums">${n}</span>
+          <div class="flex-1 h-2.5 bg-ink-500 rounded-full overflow-hidden">
+            <div class="h-full rounded-full ${n >= 4 ? "bg-ncsu-hunt" : n === 3 ? "bg-white/40" : "bg-ncsu-red"}" style="width:${(counts[i] / max) * 100}%"></div>
+          </div>
+        </div>`).join("");
+    }
+
+    /* ---------- Rotating comments ---------- */
+    function relativeDay(date) {
+      if (!date) return "";
+      const startOf = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      const days = Math.round((startOf(new Date()) - startOf(date)) / 864e5);
+      if (days <= 0) return "Today";
+      if (days === 1) return "Yesterday";
+      if (days < 7) return `${days} days ago`;
+      return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    }
+
+    function stars(rating) {
+      if (rating == null) return "";
+      const full = Math.round(rating);
+      return `<span class="text-ncsu-hunt text-2xl tracking-wider">${
+        Array.from({ length: 5 }, (_, i) => `<i class="fa-${i < full ? "solid" : "regular"} fa-star"></i>`).join(" ")
+      }</span>`;
+    }
+
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function showQuote(i, animate) {
+      const area = $("quoteArea");
+      const draw = () => {
+        const q = comments[i];
+        const len = q.comment.length;
+        const size = len <= 110 ? "text-[2.75rem]" : len <= 200 ? "text-[2.25rem]" : "text-[1.85rem]";
+        $("quoteText").className = `font-display font-medium ${size} leading-[1.25] text-white clamp-6`;
+        $("quoteText").textContent = q.comment;
+        $("quoteMeta").innerHTML = `
+          ${stars(q.rating)}
+          <span class="text-white/30 text-2xl">·</span>
+          <span class="text-xl font-semibold text-white/80">${escapeHtml(q.name || "Library visitor")}</span>
+          ${q.date ? `<span class="text-white/30 text-2xl">·</span><span class="text-xl font-medium text-white/50">${relativeDay(q.date)}</span>` : ""}`;
+        $("quoteCounter").textContent = comments.length > 1 ? `${i + 1} / ${comments.length}` : "";
+        area.classList.remove("quote-hidden");
+        restartProgress();
+      };
+      if (animate) { area.classList.add("quote-hidden"); setTimeout(draw, 700); }
+      else draw();
+    }
+
+    function restartProgress() {
+      const bar = $("progressBar");
+      bar.classList.remove("progress-run");
+      bar.style.width = "0%";
+      if (comments.length < 2) { bar.style.width = comments.length ? "100%" : "0%"; return; }
+      void bar.offsetWidth; // restart the CSS animation
+      bar.style.width = "";
+      bar.style.animationDuration = `${ROTATE_SECONDS}s`;
+      bar.classList.add("progress-run");
+    }
+
+    function showMessage(title, sub) {
+      $("quoteText").className = "font-display font-medium text-[2.75rem] leading-[1.25] text-white clamp-6";
+      $("quoteText").textContent = title;
+      $("quoteMeta").innerHTML = `<span class="text-xl font-medium text-white/50">${sub}</span>`;
+      $("quoteCounter").textContent = "";
+      restartProgress();
+    }
+
+    function startRotation() {
+      clearInterval(rotateTimer);
+      if (!comments.length) {
+        showMessage("Be the first to share what you think.", "Scan the code to leave feedback. Selected comments appear here.");
+        return;
+      }
+      quoteIndex = Math.min(quoteIndex, comments.length - 1);
+      showQuote(quoteIndex, false);
+      if (comments.length > 1) {
+        rotateTimer = setInterval(() => {
+          quoteIndex = (quoteIndex + 1) % comments.length;
+          showQuote(quoteIndex, true);
+        }, ROTATE_SECONDS * 1000);
+      }
+    }
+
+    /* ---------- Data loading ---------- */
+    function showNotice(text) {
+      $("noticeBar").classList.toggle("hidden", !text);
+      $("noticeText").textContent = text || "";
+    }
+
+    let loadedOnce = false;
+    async function loadResponses() {
+      if (!csvUrl) {
+        showMessage("Feedback will appear here soon.", "Connect a response sheet in index.html to show comments.");
+        renderStats([]);
+        return;
+      }
+      try {
+        const sep = csvUrl.includes("?") ? "&" : "?";
+        const res = await fetch(`${csvUrl}${sep}t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const responses = toResponses(parseCSV(await res.text()));
+
+        const newComments = responses
+          .filter(r => r.comment && (!REQUIRE_APPROVAL || r.approved))
+          .sort((a, b) => (b.date || 0) - (a.date || 0))
+          .slice(0, MAX_COMMENTS);
+
+        renderStats(responses);
+        showNotice("");
+
+        // Only restart the rotation if the set of comments changed
+        const changed = JSON.stringify(newComments.map(c => c.comment)) !== JSON.stringify(comments.map(c => c.comment));
+        comments = newComments;
+        if (changed || !loadedOnce) startRotation();
+        loadedOnce = true;
+      } catch (err) {
+        console.warn("Could not load feedback:", err);
+        showNotice("Can't reach the feedback sheet right now. Showing the last comments loaded.");
+        if (!loadedOnce) showMessage("Feedback will appear here soon.", "Scan the code to share yours.");
+      }
+    }
+
+    updateClock();
+    setupInvite();
+    loadResponses();
+    setInterval(updateClock, 1000);
+    setInterval(loadResponses, REFRESH_MS);
+  </script>
+</body>
+</html>
