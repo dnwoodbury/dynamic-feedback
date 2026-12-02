@@ -27,7 +27,7 @@ The Sheet does need to be shared as **Anyone with the link can view**, which mea
 ```js
 const EYEBROW = "Lunch retreat poll";               // small red label
 const EYEBROW_ICON = "fa-utensils";                 // Font Awesome icon
-const PROMPT = "What should we eat at the retreat?";
+const PROMPT = "What do you want to eat for lunch?";
 const PROMPT_SUB = "Scan to vote for lunch. It only takes a few seconds.";
 const FORM_URL = "https://docs.google.com/forms/d/e/.../viewform";   // QR code goes here
 const SHEET_ID = "...";            // from the Sheet link: /spreadsheets/d/THIS_PART/edit
