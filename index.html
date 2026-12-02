@@ -208,6 +208,11 @@
     const CHOICES = ["Neomonde", "Chipotle", "Olive Garden", "Village Deli", "Wegmans"];
     const OTHER_LABEL = "Other";
 
+    // List typed-in "Other" answers under the Other bar (repeats are grouped with a count)
+    const SHOW_OTHER_ANSWERS = true;
+    const MAX_OTHER_ANSWERS = 8;      // show this many, then "+N more"
+    const MAX_OTHER_LENGTH = 28;      // longer answers are shortened with "…"
+
     // Sort bars by votes (true) or keep the order above (false)
     const SORT_BY_VOTES = true;
 
@@ -311,22 +316,37 @@
     function tally(votes) {
       const counts = new Map(CHOICES.map(c => [c, 0]));
       let other = 0;
+      const otherAnswers = new Map();   // lowercased answer → { text, count, last }
       votes.forEach(v => {
         const match = CHOICES.find(c => c.toLowerCase() === v.answer.toLowerCase());
-        if (match) counts.set(match, counts.get(match) + 1);
-        else other++;
+        if (match) { counts.set(match, counts.get(match) + 1); return; }
+        other++;
+        const text = v.answer.replace(/\s+/g, " ");
+        const key = text.toLowerCase();
+        const entry = otherAnswers.get(key) || { text: text.charAt(0).toUpperCase() + text.slice(1), count: 0, last: null };
+        entry.count++;
+        if (v.date && (!entry.last || v.date > entry.last)) entry.last = v.date;
+        otherAnswers.set(key, entry);
       });
       const rows = CHOICES.map((name, i) => ({ name, count: counts.get(name), order: i }));
-      if (OTHER_LABEL) rows.push({ name: OTHER_LABEL, count: other, order: CHOICES.length, isOther: true });
-      if (SORT_BY_VOTES) rows.sort((a, b) => b.count - a.count || a.order - b.order);
+      if (OTHER_LABEL) {
+        // Most popular first, then newest
+        const answers = [...otherAnswers.values()].sort((a, b) => b.count - a.count || (b.last || 0) - (a.last || 0));
+        rows.push({ name: OTHER_LABEL, count: other, order: CHOICES.length, isOther: true, answers });
+      }
+      // Other is always last: it lumps different answers together
+      if (SORT_BY_VOTES) rows.sort((a, b) => (!!a.isOther - !!b.isOther) || b.count - a.count || a.order - b.order);
       return rows;
     }
 
     function renderResults(votes) {
       const rows = tally(votes || []);
       const total = (votes || []).length;
-      const top = Math.max(0, ...rows.map(r => r.count));
-      const leaders = top > 0 ? rows.filter(r => r.count === top) : [];
+      // Only real choices can lead; bars are still scaled to the biggest count overall
+      const choiceRows = rows.filter(r => !r.isOther);
+      const top = Math.max(0, ...choiceRows.map(r => r.count));
+      const leaders = top > 0 ? choiceRows.filter(r => r.count === top) : [];
+      const scaleMax = Math.max(0, ...rows.map(r => r.count));
 
       const container = $("resultsContainer");
       // Build rows once, then update them so the bars animate between refreshes
@@ -350,8 +370,34 @@
             </div>
             <div class="h-4 bg-ink-500 rounded-full overflow-hidden">
               <div class="bar-fill h-full rounded-full" style="width:0%"></div>
-            </div>`;
+            </div>
+            ${r.isOther ? `<div class="other-list hidden mt-3 flex flex-wrap gap-2 max-h-[5.5rem] overflow-hidden"></div>` : ""}`;
           el.querySelector(".choice-name").textContent = r.name;
+        }
+
+        if (r.isOther && SHOW_OTHER_ANSWERS) {
+          const list = el.querySelector(".other-list");
+          const shown = r.answers.slice(0, MAX_OTHER_ANSWERS);
+          list.innerHTML = "";
+          shown.forEach(a => {
+            const chip = document.createElement("span");
+            chip.className = "inline-flex items-center bg-ink-600 border border-ink-500 text-white/80 text-lg font-semibold px-3.5 py-1 rounded-full";
+            chip.textContent = a.text.length > MAX_OTHER_LENGTH ? a.text.slice(0, MAX_OTHER_LENGTH - 1) + "…" : a.text;
+            if (a.count > 1) {
+              const n = document.createElement("span");
+              n.className = "ml-2 text-ncsu-hunt font-bold";
+              n.textContent = `×${a.count}`;
+              chip.appendChild(n);
+            }
+            list.appendChild(chip);
+          });
+          if (r.answers.length > shown.length) {
+            const more = document.createElement("span");
+            more.className = "inline-flex items-center text-white/45 text-lg font-semibold px-2 py-1";
+            more.textContent = `+${r.answers.length - shown.length} more`;
+            list.appendChild(more);
+          }
+          list.classList.toggle("hidden", !shown.length);
         }
         container.appendChild(el);   // re-appending keeps the sorted order
 
@@ -365,7 +411,7 @@
         const bar = el.querySelector(".bar-fill");
         bar.className = `bar-fill h-full rounded-full ${isLeader ? "bg-gradient-to-r from-ncsu-reynolds to-ncsu-red" : r.isOther ? "bg-white/20" : "bg-white/35"}`;
         // Bars are scaled to the leader so differences are easy to see
-        requestAnimationFrame(() => { bar.style.width = top ? `${(r.count / top) * 100}%` : "0%"; });
+        requestAnimationFrame(() => { bar.style.width = scaleMax ? `${(r.count / scaleMax) * 100}%` : "0%"; });
       });
 
       $("statTotal").textContent = votes ? total.toLocaleString() : "--";

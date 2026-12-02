@@ -7,14 +7,14 @@ A 16:9 digital-signage board for quick polls. A QR code invites people to vote i
 ## What it shows
 
 - **Left:** the poll question and a large QR code that opens the form.
-- **Right:** a live bar for each choice with vote count and percentage, sorted by votes, with the leader highlighted in red.
+- **Right:** a live bar for each choice with vote count and percentage, sorted by votes, with the leader highlighted in red. Typed-in "Other" answers are listed under the Other bar.
 - **Bottom right:** total votes, which choice is in the lead (or a tie), and how long ago the latest vote came in.
 
 New votes show up within 30 seconds.
 
 ## Privacy
 
-The board only downloads the **Timestamp** and **answer** columns from the Sheet. Other columns, like email addresses, are never loaded. Typed-in "Other" answers are counted under **Other**, but their text isn't shown on the screen.
+The board only downloads the **Timestamp** and **answer** columns from the Sheet. Other columns, like email addresses, are never loaded. Typed-in "Other" answers are counted under **Other** and listed under its bar as they come in (repeats are grouped, like "Thai ×2"). Other is always shown last and can't be "Leading", since it mixes different answers. Because those answers are free text and appear on screen as typed, set `SHOW_OTHER_ANSWERS = false` in `index.html` if the board is somewhere public.
 
 The Sheet does need to be shared as **Anyone with the link can view**, which means anyone who has the Sheet's link can see every column, including emails. To avoid that, turn off email collection in the form's settings, or keep the Sheet link private.
 
