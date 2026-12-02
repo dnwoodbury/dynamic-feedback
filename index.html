@@ -199,13 +199,14 @@
     const SHEET_ID = "1BncpF6WoJLtO8aZjGITlZNTk4zXqmKfksbllrXOTBn4";
 
     // Which Sheet columns to read. Only these two are ever downloaded,
-    // so other columns (like email addresses) never reach the board.
+    // so other columns never reach the board. For the lunch poll that means
+    // B (email) and D ("Other feedback about lunch?") are never loaded or shown.
     const TIMESTAMP_COLUMN = "A";
     const ANSWER_COLUMN = "C";
 
     // Choices, in the order to show them. Answers that don't match one of
     // these (like typed-in "Other" answers) are counted under OTHER_LABEL.
-    const CHOICES = ["Neomonde", "Chipotle", "Olive Garden", "Village Deli", "Wegmans"];
+    const CHOICES = ["Neomonde", "Chipotle", "A Place at the Table", "Village Deli", "Olive Garden"];
     const OTHER_LABEL = "Other";
 
     // List typed-in "Other" answers under the Other bar (repeats are grouped with a count)
