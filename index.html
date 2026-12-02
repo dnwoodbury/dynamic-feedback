@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>NC State Libraries Feedback Display</title>
+  <title>NC State Libraries Poll Display</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- FontAwesome Icons -->
@@ -73,22 +73,10 @@
         #111316;
     }
 
-    /* Quote cross-fade */
-    .quote-fade { transition: opacity 0.7s ease, transform 0.7s ease; }
-    .quote-hidden { opacity: 0; transform: translateY(0.75rem); }
-
-    /* Rotation progress bar */
-    @keyframes progress { from { width: 0%; } to { width: 100%; } }
-    .progress-run { animation: progress linear forwards; }
-
-    .clamp-6 {
-      display: -webkit-box;
-      -webkit-line-clamp: 6;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-
     #qrCode svg { width: 100%; height: 100%; display: block; }
+
+    /* Result bars grow smoothly when votes come in */
+    .bar-fill { transition: width 1.2s cubic-bezier(.2,.8,.2,1); }
   </style>
 </head>
 <body class="flex items-center justify-center min-h-screen text-white antialiased">
@@ -111,18 +99,17 @@
       </div>
     </header>
 
+
     <main class="flex-1 min-h-0 grid grid-cols-12 gap-12 px-14 pt-10 pb-12">
 
       <!-- LEFT: INVITATION + QR -->
       <section class="col-span-5 flex flex-col justify-between min-h-0">
         <div>
           <div class="text-ncsu-red font-bold uppercase tracking-[0.3em] text-lg mb-5">
-            <i class="fa-solid fa-comment-dots mr-2"></i>We're listening
+            <i id="eyebrowIcon" class="fa-solid fa-utensils mr-2"></i><span id="eyebrowText">Poll</span>
           </div>
-          <h1 id="promptText" class="font-display font-bold text-[5.25rem] leading-[0.95] tracking-tight">How was your visit?</h1>
-          <p id="promptSub" class="text-2xl text-white/60 font-medium mt-6 leading-snug max-w-[30rem]">
-            Scan to share your feedback. It takes less than a minute.
-          </p>
+          <h1 id="promptText" class="font-display font-bold text-[5.25rem] leading-[0.95] tracking-tight">--</h1>
+          <p id="promptSub" class="text-2xl text-white/60 font-medium mt-6 leading-snug max-w-[30rem]">--</p>
         </div>
 
         <div class="flex items-end space-x-8">
@@ -134,56 +121,50 @@
             </div>
           </div>
           <div class="pb-2 min-w-0">
-            <div class="text-sm font-bold uppercase tracking-[0.25em] text-white/40">Or visit</div>
-            <div id="formShortUrl" class="font-display font-semibold text-2xl text-white mt-2 break-all">--</div>
-            <div class="flex items-center text-white/50 text-base font-medium mt-4">
-              <i class="fa-solid fa-mobile-screen-button mr-2.5 text-ncsu-red"></i>Point your phone's camera at the code
+            <div id="shortUrlBlock" class="hidden mb-4">
+              <div class="text-sm font-bold uppercase tracking-[0.25em] text-white/40">Or visit</div>
+              <div id="formShortUrl" class="font-display font-semibold text-2xl text-white mt-2 break-all">--</div>
+            </div>
+            <div class="flex items-start text-white/60 text-xl font-medium leading-snug">
+              <i class="fa-solid fa-mobile-screen-button mr-3 mt-1 text-ncsu-red"></i>
+              <span>Point your phone's camera<br>at the code to vote</span>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- RIGHT: RECENT FEEDBACK + STATS -->
+      <!-- RIGHT: LIVE RESULTS + STATS -->
       <section class="col-span-7 flex flex-col gap-6 min-h-0">
 
-        <!-- Rotating quote card -->
-        <div class="flex-1 min-h-0 bg-ink-700/90 border border-ink-500 rounded-[2rem] p-12 flex flex-col relative overflow-hidden">
-          <div class="absolute -bottom-36 right-8 font-display font-bold text-[20rem] leading-none text-ncsu-red/15 pointer-events-none select-none">&rdquo;</div>
-
-          <div class="flex items-center justify-between flex-none relative">
-            <div class="text-ncsu-red font-bold uppercase tracking-[0.3em] text-lg">What you're saying</div>
-            <div id="quoteCounter" class="text-white/40 font-display font-semibold text-xl tabular-nums"></div>
+        <div class="flex-1 min-h-0 bg-ink-700/90 border border-ink-500 rounded-[2rem] px-12 pt-10 pb-9 flex flex-col relative overflow-hidden">
+          <div class="flex items-center justify-between flex-none mb-6">
+            <div class="flex items-center text-ncsu-red font-bold uppercase tracking-[0.3em] text-lg">
+              <span class="relative flex w-3 h-3 mr-3">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-ncsu-red opacity-60"></span>
+                <span class="relative inline-flex rounded-full w-3 h-3 bg-ncsu-red"></span>
+              </span>
+              Live results
+            </div>
+            <div id="resultsNote" class="text-white/50 font-semibold text-lg"></div>
           </div>
 
-          <div id="quoteArea" class="quote-fade flex-1 min-h-0 flex flex-col justify-center relative">
-            <blockquote id="quoteText" class="font-display font-medium text-[2.75rem] leading-[1.25] text-white clamp-6">Loading feedback…</blockquote>
-            <div id="quoteMeta" class="flex items-center mt-8 space-x-5"></div>
-          </div>
-
-          <!-- progress bar -->
-          <div class="flex-none h-1.5 bg-ink-500 rounded-full overflow-hidden relative">
-            <div id="progressBar" class="h-full bg-ncsu-red rounded-full" style="width:0%"></div>
-          </div>
+          <!-- One row per choice (filled by JavaScript) -->
+          <div id="resultsContainer" class="flex-1 min-h-0 flex flex-col justify-between"></div>
         </div>
 
         <!-- Stats strip -->
         <div class="flex-none grid grid-cols-3 gap-6">
           <div class="bg-ink-700/90 border border-ink-500 rounded-3xl px-8 py-6">
-            <div class="text-sm font-bold uppercase tracking-[0.25em] text-white/40">Average rating</div>
-            <div class="flex items-baseline mt-2">
-              <span id="statAvg" class="font-display font-bold text-6xl tabular-nums">--</span>
-              <i class="fa-solid fa-star text-ncsu-hunt text-3xl ml-3"></i>
-            </div>
+            <div class="text-sm font-bold uppercase tracking-[0.25em] text-white/40">Total votes</div>
+            <div id="statTotal" class="font-display font-bold text-6xl tabular-nums mt-2">--</div>
+          </div>
+          <div class="bg-ink-700/90 border border-ink-500 rounded-3xl px-8 py-6 min-w-0">
+            <div class="text-sm font-bold uppercase tracking-[0.25em] text-white/40">In the lead</div>
+            <div id="statLeader" class="font-display font-bold text-4xl mt-3.5 truncate">--</div>
           </div>
           <div class="bg-ink-700/90 border border-ink-500 rounded-3xl px-8 py-6">
-            <div class="text-sm font-bold uppercase tracking-[0.25em] text-white/40">Responses</div>
-            <div class="flex items-baseline mt-2">
-              <span id="statCount" class="font-display font-bold text-6xl tabular-nums">--</span>
-              <span id="statRecent" class="text-lg font-semibold text-ncsu-carmichael ml-3"></span>
-            </div>
-          </div>
-          <div class="bg-ink-700/90 border border-ink-500 rounded-3xl px-8 py-5 flex flex-col justify-center">
-            <div id="statBars" class="space-y-1.5"></div>
+            <div class="text-sm font-bold uppercase tracking-[0.25em] text-white/40">Latest vote</div>
+            <div id="statLatest" class="font-display font-bold text-4xl mt-3.5">--</div>
           </div>
         </div>
       </section>
@@ -197,42 +178,40 @@
 
   <script>
     /* ------------------------------------------------------------------
-       SETTINGS — edit these to connect the board to your form
+       SETTINGS — change these for each new poll
        ------------------------------------------------------------------ */
 
-    // Link people open to leave feedback (e.g. your Google Form's share link).
-    // The QR code is made from this.
-    const FORM_URL = "";
+    // Text on the left side
+    const EYEBROW = "Lunch retreat poll";
+    const EYEBROW_ICON = "fa-utensils";   // any Font Awesome icon name
+    const PROMPT = "What should we eat at the retreat?";
+    const PROMPT_SUB = "Scan to vote for lunch. It only takes a few seconds.";
 
-    // Short version of the link shown under "Or visit". Leave "" to show FORM_URL.
+    // The Google Form people vote in (the QR code opens this)
+    const FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSc2rSkN42T9cgidKpTPnY0itpu599Quz9B_XWfcMHYnVvjTFg/viewform";
+
+    // Optional short link shown under "Or visit" (e.g. a forms.gle or go.ncsu.edu link). Leave "" to hide.
     const FORM_SHORT_URL = "";
 
-    // The Google Sheet of form responses, published as CSV:
-    // In the Sheet: File → Share → Publish to web → pick the responses tab → CSV → Publish.
-    const RESPONSES_CSV_URL = "";
+    // The form's responses Sheet. Copy the ID from its link:
+    // https://docs.google.com/spreadsheets/d/THIS_PART/edit
+    // The Sheet's sharing must be "Anyone with the link can view".
+    const SHEET_ID = "1BncpF6WoJLtO8aZjGITlZNTk4zXqmKfksbllrXOTBn4";
 
-    // Text on the left side
-    const PROMPT = "How was your visit?";
-    const PROMPT_SUB = "Scan to share your feedback. It takes less than a minute.";
+    // Which Sheet columns to read. Only these two are ever downloaded,
+    // so other columns (like email addresses) never reach the board.
+    const TIMESTAMP_COLUMN = "A";
+    const ANSWER_COLUMN = "C";
 
-    // Which Sheet columns hold what. Each value is part of the column's header text
-    // (not case-sensitive), so "rate" matches "How would you rate your visit?".
-    const COLUMNS = {
-      timestamp: "timestamp",
-      rating:    "rate",
-      comment:   "comment",
-      name:      "name",
-      approved:  "show on board",
-    };
+    // Choices, in the order to show them. Answers that don't match one of
+    // these (like typed-in "Other" answers) are counted under OTHER_LABEL.
+    const CHOICES = ["Neomonde", "Chipotle", "Olive Garden", "Village Deli", "Wegmans"];
+    const OTHER_LABEL = "Other";
 
-    // Only show comments whose "Show on board" cell says yes / true / x / approved.
-    // Ratings from every response still count toward the stats.
-    const REQUIRE_APPROVAL = true;
+    // Sort bars by votes (true) or keep the order above (false)
+    const SORT_BY_VOTES = true;
 
-    const ROTATE_SECONDS = 12;     // how long each comment stays up
-    const MAX_COMMENTS = 25;       // rotate through the newest N approved comments
-    const RECENT_DAYS = 7;         // "+N this week" counter
-    const REFRESH_MS = 2 * 60e3;   // re-download responses every 2 minutes
+    const REFRESH_MS = 30 * 1000;   // check for new votes every 30 seconds
     const TIME_ZONE = "America/New_York";
 
     /* ------------------------------------------------------------------ */
@@ -241,13 +220,12 @@
     const params = new URLSearchParams(location.search);
     const SAMPLE = params.has("sample");
 
-    const csvUrl = SAMPLE ? "sample-feedback.csv" : RESPONSES_CSV_URL;
-    const formUrl = FORM_URL || (SAMPLE ? "https://forms.gle/your-feedback-form" : "");
-    const shortUrl = FORM_SHORT_URL || formUrl.replace(/^https?:\/\//, "");
+    const query = `select ${TIMESTAMP_COLUMN}, ${ANSWER_COLUMN}`;
+    const csvUrl = SAMPLE ? "sample-poll.csv"
+      : SHEET_ID ? `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&tq=${encodeURIComponent(query)}`
+      : "";
 
-    let comments = [];
-    let quoteIndex = 0;
-    let rotateTimer = null;
+    let lastVotes = null;   // most recent parsed votes, for the "Latest vote" timer
 
     /* ---------- Clock ---------- */
     function updateClock() {
@@ -258,24 +236,28 @@
 
     /* ---------- QR code + prompt ---------- */
     function setupInvite() {
+      $("eyebrowText").textContent = EYEBROW;
+      $("eyebrowIcon").className = `fa-solid ${EYEBROW_ICON} mr-2`;
       $("promptText").textContent = PROMPT;
       $("promptSub").textContent = PROMPT_SUB;
       $("sampleBadge").classList.toggle("hidden", !SAMPLE);
 
-      if (!formUrl) {
+      if (FORM_SHORT_URL) {
+        $("shortUrlBlock").classList.remove("hidden");
+        $("formShortUrl").textContent = FORM_SHORT_URL.replace(/^https?:\/\//, "");
+      }
+      if (!FORM_URL) {
         $("qrCode").innerHTML = `<div class="flex flex-col items-center"><i class="fa-solid fa-link text-5xl mb-4"></i><span>Add your form link<br>in index.html</span></div>`;
-        $("formShortUrl").textContent = "Link coming soon";
         return;
       }
       try {
         const qr = qrcode(0, "M");
-        qr.addData(formUrl);
+        qr.addData(FORM_URL);
         qr.make();
         $("qrCode").innerHTML = qr.createSvgTag({ cellSize: 8, margin: 0, scalable: true });
       } catch (e) {
         $("qrCode").textContent = "QR code unavailable";
       }
-      $("formShortUrl").textContent = shortUrl;
     }
 
     /* ---------- CSV parsing (handles quotes, commas and line breaks in answers) ---------- */
@@ -299,7 +281,7 @@
       return rows.filter(r => r.some(cell => cell.trim() !== ""));
     }
 
-    // Google Forms timestamps look like "12/2/2026 10:31:22"
+    // Google Sheets timestamps look like "12/2/2026 10:31:22"
     function parseTimestamp(str) {
       const m = (str || "").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
       if (m) return new Date(+m[3], +m[1] - 1, +m[2], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
@@ -307,126 +289,101 @@
       return isNaN(d) ? null : d;
     }
 
-    function toResponses(rows) {
-      if (rows.length < 2) return [];
-      const header = rows[0].map(h => h.trim().toLowerCase());
-      const col = key => COLUMNS[key] ? header.findIndex(h => h.includes(COLUMNS[key].toLowerCase())) : -1;
-      const idx = { timestamp: col("timestamp"), rating: col("rating"), comment: col("comment"), name: col("name"), approved: col("approved") };
-      const cell = (r, i) => (i >= 0 && r[i] != null ? r[i].trim() : "");
+    // Turn CSV rows (timestamp, answer) into votes; skip blank answers
+    function toVotes(rows) {
+      return rows.slice(1)
+        .map(r => ({ date: parseTimestamp(r[0]), answer: (r[1] || "").trim() }))
+        .filter(v => v.answer);
+    }
 
-      return rows.slice(1).map(r => {
-        const ratingMatch = cell(r, idx.rating).match(/\d+(\.\d+)?/);
-        return {
-          date: parseTimestamp(cell(r, idx.timestamp)),
-          rating: ratingMatch ? Math.min(5, Math.max(0, parseFloat(ratingMatch[0]))) : null,
-          comment: cell(r, idx.comment),
-          name: cell(r, idx.name),
-          approved: /^(y|yes|true|x|approved?|✓|✔)$/i.test(cell(r, idx.approved)),
-        };
+    /* ---------- Rendering ---------- */
+    function relativeTime(date) {
+      if (!date) return "--";
+      const mins = Math.floor((Date.now() - date.getTime()) / 60e3);
+      if (mins < 1) return "Just now";
+      if (mins < 60) return `${mins} min ago`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return `${hrs} hr${hrs > 1 ? "s" : ""} ago`;
+      const days = Math.floor(hrs / 24);
+      return days === 1 ? "Yesterday" : `${days} days ago`;
+    }
+
+    function tally(votes) {
+      const counts = new Map(CHOICES.map(c => [c, 0]));
+      let other = 0;
+      votes.forEach(v => {
+        const match = CHOICES.find(c => c.toLowerCase() === v.answer.toLowerCase());
+        if (match) counts.set(match, counts.get(match) + 1);
+        else other++;
       });
+      const rows = CHOICES.map((name, i) => ({ name, count: counts.get(name), order: i }));
+      if (OTHER_LABEL) rows.push({ name: OTHER_LABEL, count: other, order: CHOICES.length, isOther: true });
+      if (SORT_BY_VOTES) rows.sort((a, b) => b.count - a.count || a.order - b.order);
+      return rows;
     }
 
-    /* ---------- Stats ---------- */
-    function renderStats(responses) {
-      const rated = responses.filter(r => r.rating != null);
-      $("statCount").textContent = responses.length ? responses.length.toLocaleString() : "0";
-      $("statAvg").textContent = rated.length
-        ? (rated.reduce((s, r) => s + r.rating, 0) / rated.length).toFixed(1)
-        : "--";
+    function renderResults(votes) {
+      const rows = tally(votes || []);
+      const total = (votes || []).length;
+      const top = Math.max(0, ...rows.map(r => r.count));
+      const leaders = top > 0 ? rows.filter(r => r.count === top) : [];
 
-      const cutoff = Date.now() - RECENT_DAYS * 864e5;
-      const recent = responses.filter(r => r.date && r.date.getTime() >= cutoff).length;
-      $("statRecent").textContent = recent ? `+${recent} this week` : "";
+      const container = $("resultsContainer");
+      // Build rows once, then update them so the bars animate between refreshes
+      rows.forEach((r, i) => {
+        let el = container.querySelector(`[data-choice="${CSS.escape(r.name)}"]`);
+        if (!el) {
+          el = document.createElement("div");
+          el.dataset.choice = r.name;
+          el.innerHTML = `
+            <div class="flex items-end justify-between mb-2.5">
+              <div class="flex items-center min-w-0">
+                <span class="choice-name font-display font-bold text-[2.1rem] leading-none truncate"></span>
+                <span class="lead-chip hidden ml-4 text-sm font-black uppercase tracking-widest bg-ncsu-red text-white px-2.5 py-1 rounded-md">
+                  <i class="fa-solid fa-crown mr-1"></i>Leading
+                </span>
+              </div>
+              <div class="flex-none pl-4 flex items-baseline space-x-3">
+                <span class="choice-count font-display font-bold text-[2.1rem] leading-none tabular-nums"></span>
+                <span class="choice-pct text-xl font-semibold text-white/45 tabular-nums w-16 text-right"></span>
+              </div>
+            </div>
+            <div class="h-4 bg-ink-500 rounded-full overflow-hidden">
+              <div class="bar-fill h-full rounded-full" style="width:0%"></div>
+            </div>`;
+          el.querySelector(".choice-name").textContent = r.name;
+        }
+        container.appendChild(el);   // re-appending keeps the sorted order
 
-      // 5 → 1 star distribution bars
-      const counts = [5, 4, 3, 2, 1].map(n => rated.filter(r => Math.round(r.rating) === n).length);
-      const max = Math.max(1, ...counts);
-      $("statBars").innerHTML = [5, 4, 3, 2, 1].map((n, i) => `
-        <div class="flex items-center space-x-3">
-          <span class="w-3 text-sm font-bold text-white/50 tabular-nums">${n}</span>
-          <div class="flex-1 h-2.5 bg-ink-500 rounded-full overflow-hidden">
-            <div class="h-full rounded-full ${n >= 4 ? "bg-ncsu-hunt" : n === 3 ? "bg-white/40" : "bg-ncsu-red"}" style="width:${(counts[i] / max) * 100}%"></div>
-          </div>
-        </div>`).join("");
+        const isLeader = leaders.includes(r);
+        const pct = total ? Math.round((r.count / total) * 100) : 0;
+        el.querySelector(".choice-name").classList.toggle("text-white/60", !isLeader && top > 0);
+        el.querySelector(".lead-chip").classList.toggle("hidden", !isLeader || leaders.length > 1);
+        el.querySelector(".choice-count").textContent = r.count;
+        el.querySelector(".choice-count").classList.toggle("text-white/60", !isLeader && top > 0);
+        el.querySelector(".choice-pct").textContent = total ? `${pct}%` : "";
+        const bar = el.querySelector(".bar-fill");
+        bar.className = `bar-fill h-full rounded-full ${isLeader ? "bg-gradient-to-r from-ncsu-reynolds to-ncsu-red" : r.isOther ? "bg-white/20" : "bg-white/35"}`;
+        // Bars are scaled to the leader so differences are easy to see
+        requestAnimationFrame(() => { bar.style.width = top ? `${(r.count / top) * 100}%` : "0%"; });
+      });
+
+      $("statTotal").textContent = votes ? total.toLocaleString() : "--";
+      $("statLeader").textContent = !votes ? "--"
+        : leaders.length === 0 ? "No votes yet"
+        : leaders.length === 1 ? leaders[0].name
+        : `Tie (${leaders.length})`;
+      $("resultsNote").textContent = !votes ? ""
+        : total === 0 ? "Be the first to vote!"
+        : leaders.length > 1 ? `${leaders.map(l => l.name).join(" & ")} are tied`
+        : "";
+      renderLatest();
     }
 
-    /* ---------- Rotating comments ---------- */
-    function relativeDay(date) {
-      if (!date) return "";
-      const startOf = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-      const days = Math.round((startOf(new Date()) - startOf(date)) / 864e5);
-      if (days <= 0) return "Today";
-      if (days === 1) return "Yesterday";
-      if (days < 7) return `${days} days ago`;
-      return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-    }
-
-    function stars(rating) {
-      if (rating == null) return "";
-      const full = Math.round(rating);
-      return `<span class="text-ncsu-hunt text-2xl tracking-wider">${
-        Array.from({ length: 5 }, (_, i) => `<i class="fa-${i < full ? "solid" : "regular"} fa-star"></i>`).join(" ")
-      }</span>`;
-    }
-
-    function escapeHtml(s) {
-      return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    }
-
-    function showQuote(i, animate) {
-      const area = $("quoteArea");
-      const draw = () => {
-        const q = comments[i];
-        const len = q.comment.length;
-        const size = len <= 110 ? "text-[2.75rem]" : len <= 200 ? "text-[2.25rem]" : "text-[1.85rem]";
-        $("quoteText").className = `font-display font-medium ${size} leading-[1.25] text-white clamp-6`;
-        $("quoteText").textContent = q.comment;
-        $("quoteMeta").innerHTML = `
-          ${stars(q.rating)}
-          <span class="text-white/30 text-2xl">·</span>
-          <span class="text-xl font-semibold text-white/80">${escapeHtml(q.name || "Library visitor")}</span>
-          ${q.date ? `<span class="text-white/30 text-2xl">·</span><span class="text-xl font-medium text-white/50">${relativeDay(q.date)}</span>` : ""}`;
-        $("quoteCounter").textContent = comments.length > 1 ? `${i + 1} / ${comments.length}` : "";
-        area.classList.remove("quote-hidden");
-        restartProgress();
-      };
-      if (animate) { area.classList.add("quote-hidden"); setTimeout(draw, 700); }
-      else draw();
-    }
-
-    function restartProgress() {
-      const bar = $("progressBar");
-      bar.classList.remove("progress-run");
-      bar.style.width = "0%";
-      if (comments.length < 2) { bar.style.width = comments.length ? "100%" : "0%"; return; }
-      void bar.offsetWidth; // restart the CSS animation
-      bar.style.width = "";
-      bar.style.animationDuration = `${ROTATE_SECONDS}s`;
-      bar.classList.add("progress-run");
-    }
-
-    function showMessage(title, sub) {
-      $("quoteText").className = "font-display font-medium text-[2.75rem] leading-[1.25] text-white clamp-6";
-      $("quoteText").textContent = title;
-      $("quoteMeta").innerHTML = `<span class="text-xl font-medium text-white/50">${sub}</span>`;
-      $("quoteCounter").textContent = "";
-      restartProgress();
-    }
-
-    function startRotation() {
-      clearInterval(rotateTimer);
-      if (!comments.length) {
-        showMessage("Be the first to share what you think.", "Scan the code to leave feedback. Selected comments appear here.");
-        return;
-      }
-      quoteIndex = Math.min(quoteIndex, comments.length - 1);
-      showQuote(quoteIndex, false);
-      if (comments.length > 1) {
-        rotateTimer = setInterval(() => {
-          quoteIndex = (quoteIndex + 1) % comments.length;
-          showQuote(quoteIndex, true);
-        }, ROTATE_SECONDS * 1000);
-      }
+    function renderLatest() {
+      if (!lastVotes || !lastVotes.length) { $("statLatest").textContent = "--"; return; }
+      const latest = lastVotes.reduce((a, v) => (v.date && (!a || v.date > a) ? v.date : a), null);
+      $("statLatest").textContent = relativeTime(latest);
     }
 
     /* ---------- Data loading ---------- */
@@ -435,44 +392,38 @@
       $("noticeText").textContent = text || "";
     }
 
-    let loadedOnce = false;
-    async function loadResponses() {
+    async function loadVotes() {
       if (!csvUrl) {
-        showMessage("Feedback will appear here soon.", "Connect a response sheet in index.html to show comments.");
-        renderStats([]);
+        renderResults(null);
+        showNotice("Add the responses Sheet ID in index.html to show results.");
         return;
       }
       try {
         const sep = csvUrl.includes("?") ? "&" : "?";
         const res = await fetch(`${csvUrl}${sep}t=${Date.now()}`, { cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const responses = toResponses(parseCSV(await res.text()));
-
-        const newComments = responses
-          .filter(r => r.comment && (!REQUIRE_APPROVAL || r.approved))
-          .sort((a, b) => (b.date || 0) - (a.date || 0))
-          .slice(0, MAX_COMMENTS);
-
-        renderStats(responses);
+        const text = await res.text();
+        // A private Sheet returns a Google sign-in page instead of CSV
+        if (/^\s*</.test(text)) throw new Error("Sheet isn't shared publicly");
+        lastVotes = toVotes(parseCSV(text));
+        renderResults(lastVotes);
         showNotice("");
-
-        // Only restart the rotation if the set of comments changed
-        const changed = JSON.stringify(newComments.map(c => c.comment)) !== JSON.stringify(comments.map(c => c.comment));
-        comments = newComments;
-        if (changed || !loadedOnce) startRotation();
-        loadedOnce = true;
       } catch (err) {
-        console.warn("Could not load feedback:", err);
-        showNotice("Can't reach the feedback sheet right now. Showing the last comments loaded.");
-        if (!loadedOnce) showMessage("Feedback will appear here soon.", "Scan the code to share yours.");
+        console.warn("Could not load votes:", err);
+        if (!lastVotes) renderResults(null);
+        showNotice(lastVotes
+          ? "Can't reach the results right now. Showing the last results loaded."
+          : "Can't load results. Check that the Sheet is shared as \"Anyone with the link can view\".");
       }
     }
 
     updateClock();
     setupInvite();
-    loadResponses();
+    renderResults(null);
+    loadVotes();
     setInterval(updateClock, 1000);
-    setInterval(loadResponses, REFRESH_MS);
+    setInterval(renderLatest, 30 * 1000);
+    setInterval(loadVotes, REFRESH_MS);
   </script>
 </body>
 </html>
